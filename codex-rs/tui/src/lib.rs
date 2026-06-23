@@ -159,6 +159,7 @@ mod model_catalog;
 mod model_migration;
 mod motion;
 mod multi_agents;
+mod myte_controller;
 mod notifications;
 #[cfg(any(not(debug_assertions), test))]
 mod npm_registry;

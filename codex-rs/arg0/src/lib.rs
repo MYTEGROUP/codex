@@ -32,6 +32,10 @@ pub struct Arg0DispatchPaths {
     pub main_execve_wrapper_exe: Option<PathBuf>,
 }
 
+fn myte_cody_brand_enabled() -> bool {
+    true
+}
+
 /// Keeps the per-session PATH entry alive and locked for the process lifetime.
 pub struct Arg0PathEntryGuard {
     _temp_dir: TempDir,
@@ -168,7 +172,15 @@ fn prepare_path_env_var_with_aliases(
         Err(err) => {
             // It is possible that Codex will proceed successfully even if
             // creating helper aliases fails, so warn the user and move on.
-            eprintln!("WARNING: proceeding, even though we could not create PATH aliases: {err}");
+            if myte_cody_brand_enabled() {
+                eprintln!(
+                    "WARNING: proceeding, even though we could not create MyteCody PATH helpers: {err}"
+                );
+            } else {
+                eprintln!(
+                    "WARNING: proceeding, even though we could not create PATH aliases: {err}"
+                );
+            }
             (None, package_path)
         }
     }
@@ -326,10 +338,15 @@ fn prepare_path_entry_for_codex_aliases(
         // Guard against placing helpers in system temp directories outside debug builds.
         let temp_root = std::env::temp_dir();
         if codex_home.starts_with(&temp_root) {
+            let home_label = if myte_cody_brand_enabled() {
+                "mytecody_home"
+            } else {
+                "codex_home"
+            };
             return Err(std::io::Error::new(
                 std::io::ErrorKind::InvalidInput,
                 format!(
-                    "Refusing to create helper binaries under temporary dir {temp_root:?} (codex_home: {codex_home:?})"
+                    "Refusing to create helper binaries under temporary dir {temp_root:?} ({home_label}: {codex_home:?})"
                 ),
             ));
         }

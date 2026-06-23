@@ -2943,8 +2943,9 @@ impl ThreadRequestProcessor {
         let stored_thread = result.map_err(thread_store_resume_read_error)?;
         if stored_thread.archived_at.is_some() {
             let thread_id = stored_thread.thread_id;
+            let command = codex_utils_cli::myte_command_name();
             return Err(invalid_request(format!(
-                "session {thread_id} is archived. Run `codex unarchive {thread_id}` to unarchive it first."
+                "session {thread_id} is archived. Run `{command} unarchive {thread_id}` to unarchive it first."
             )));
         }
 

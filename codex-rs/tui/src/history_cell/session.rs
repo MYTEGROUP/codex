@@ -170,7 +170,7 @@ pub(crate) fn new_session_info(
             Line::from(vec![
                 "  ".into(),
                 "/init".into(),
-                " - create an AGENTS.md file with instructions for Codex".dim(),
+                " - create an AGENTS.md file with instructions for MyteCody".dim(),
             ]),
             Line::from(vec![
                 "  ".into(),
@@ -180,7 +180,7 @@ pub(crate) fn new_session_info(
             Line::from(vec![
                 "  ".into(),
                 "/permissions".into(),
-                " - choose what Codex is allowed to do".dim(),
+                " - choose what MyteCody is allowed to do".dim(),
             ]),
             Line::from(vec![
                 "  ".into(),
@@ -332,12 +332,61 @@ impl HistoryCell for SessionHeaderHistoryCell {
 
         let make_row = |spans: Vec<Span<'static>>| Line::from(spans);
 
-        // Title line rendered inside the box: ">_ OpenAI Codex (vX)"
+        let myte_brand = true;
+
+        if myte_brand {
+            const WORKSPACE_LABEL: &str = "workspace:";
+            const MODE_LABEL: &str = "mode:";
+            const MYTE_MARK_TOP: &str = "⢀⣴⣶⣦⡀";
+            const MYTE_MARK_MID: &str = "⣾⢿⣾⡿⣷";
+            const MYTE_MARK_LOW: &str = "⠈⠻⣶⠟⠁";
+            const MYTE_MARK_GAP: &str = "  ";
+            let label_width = WORKSPACE_LABEL.len().max(MODE_LABEL.len());
+            let mark_prefix_width =
+                UnicodeWidthStr::width(MYTE_MARK_TOP) + UnicodeWidthStr::width(MYTE_MARK_GAP);
+
+            let workspace_label = format!("{WORKSPACE_LABEL:<label_width$}");
+            let workspace_prefix = format!("{workspace_label} ");
+            let workspace_prefix_width = UnicodeWidthStr::width(workspace_prefix.as_str());
+            let workspace_max_width =
+                inner_width.saturating_sub(mark_prefix_width + workspace_prefix_width);
+            let workspace = self.format_directory(Some(workspace_max_width));
+
+            let mode_label = format!("{MODE_LABEL:<label_width$}");
+            let mode = if self.yolo_mode {
+                "sovereign offline coding agent - full local access"
+            } else {
+                "sovereign offline coding agent"
+            };
+
+            let lines = vec![
+                make_row(vec![
+                    Span::from(MYTE_MARK_TOP).cyan().bold(),
+                    Span::from(MYTE_MARK_GAP),
+                    Span::from("MYTE CODY").bold(),
+                    Span::from(" - Your Tech Your Way").dim(),
+                ]),
+                make_row(vec![
+                    Span::from(MYTE_MARK_MID).blue().bold(),
+                    Span::from(MYTE_MARK_GAP),
+                    Span::from(workspace_prefix).dim(),
+                    Span::from(workspace),
+                ]),
+                make_row(vec![
+                    Span::from(MYTE_MARK_LOW).cyan().dim(),
+                    Span::from(MYTE_MARK_GAP),
+                    Span::from(format!("{mode_label} ")).dim(),
+                    Span::from(mode),
+                ]),
+            ];
+
+            return with_border(lines);
+        }
+
+        // Title line rendered inside the box: ">_ MYTE CODY - Your Tech Your Way"
         let title_spans: Vec<Span<'static>> = vec![
             Span::from(">_ ").dim(),
-            Span::from("OpenAI Codex").bold(),
-            Span::from(" ").dim(),
-            Span::from(format!("(v{})", self.version)).dim(),
+            Span::from("MYTE CODY - Your Tech Your Way").bold(),
         ];
 
         const CHANGE_MODEL_HINT_COMMAND: &str = "/model";
@@ -401,23 +450,18 @@ impl HistoryCell for SessionHeaderHistoryCell {
     }
 
     fn raw_lines(&self) -> Vec<Line<'static>> {
-        let mut lines = vec![
-            Line::from(format!("OpenAI Codex (v{})", self.version)),
+        let mode = if self.yolo_mode {
+            "sovereign offline coding agent - full local access"
+        } else {
+            "sovereign offline coding agent"
+        };
+        vec![
+            Line::from("MYTE CODY - Your Tech Your Way"),
             Line::from(format!(
-                "model: {}{}",
-                self.model,
-                self.reasoning_label()
-                    .map(|reasoning| format!(" {reasoning}"))
-                    .unwrap_or_default()
-            )),
-            Line::from(format!(
-                "directory: {}",
+                "workspace: {}",
                 self.format_directory(/*max_width*/ None)
             )),
-        ];
-        if self.yolo_mode {
-            lines.push(Line::from("permissions: YOLO mode"));
-        }
-        lines
+            Line::from(format!("mode: {mode}")),
+        ]
     }
 }

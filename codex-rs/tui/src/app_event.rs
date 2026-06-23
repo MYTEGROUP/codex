@@ -234,6 +234,14 @@ pub(crate) enum AppEvent {
     /// bubbling channels through layers of widgets.
     CodexOp(AppCommand),
 
+    /// Status emitted by the MyteCody controller membrane while a normal user
+    /// prompt is being handled outside the native turn_start path.
+    MyteControllerNotice {
+        message: String,
+        hint: Option<String>,
+        is_error: bool,
+    },
+
     /// Restore an output-free interrupted turn into the composer and roll it back.
     RestoreCancelledTurn(UserMessage),
 

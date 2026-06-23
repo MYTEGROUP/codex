@@ -16,10 +16,11 @@ use codex_utils_output_truncation::approx_token_count;
 
 const DEFAULT_SKILL_METADATA_CHAR_BUDGET: usize = 8_000;
 const SKILL_METADATA_CONTEXT_WINDOW_PERCENT: usize = 2;
+const MYTE_CODY_SKILL_METADATA_TOKENS_ENV: &str = "MYTE_CODY_SKILL_METADATA_TOKENS";
 const SKILL_DESCRIPTION_TRUNCATION_WARNING_THRESHOLD_CHARS: usize = 100;
 const APPROX_BYTES_PER_TOKEN: usize = 4;
 pub const SKILL_DESCRIPTION_TRUNCATED_WARNING: &str = "Skill descriptions were shortened to fit the skills context budget. Codex can still see every skill, but some descriptions are shorter. Disable unused skills or plugins to leave more room for the rest.";
-pub const SKILL_DESCRIPTION_TRUNCATED_WARNING_WITH_PERCENT: &str = "Skill descriptions were shortened to fit the 2% skills context budget. Codex can still see every skill, but some descriptions are shorter. Disable unused skills or plugins to leave more room for the rest.";
+pub const SKILL_DESCRIPTION_TRUNCATED_WARNING_WITH_TOKEN_BUDGET: &str = "Skill descriptions were shortened because the model-visible skills metadata exceeded the current skills token budget. Codex can still see every included skill, but some descriptions are shorter. Disable unused skills/plugins or raise MYTE_CODY_SKILL_METADATA_TOKENS to leave more room.";
 pub const SKILL_DESCRIPTIONS_REMOVED_WARNING_PREFIX: &str =
     "Exceeded skills context budget. All skill descriptions were removed and";
 pub const SKILLS_INTRO_WITH_ABSOLUTE_PATHS: &str = "A skill is a set of local instructions to follow that is stored in a `SKILL.md` file. Below is the list of skills that can be used. Each entry includes a name, description, and file path so you can open the source for full instructions when using a specific skill.";
@@ -141,6 +142,14 @@ pub struct AvailableSkills {
 }
 
 pub fn default_skill_metadata_budget(context_window: Option<i64>) -> SkillMetadataBudget {
+    if let Ok(value) = std::env::var(MYTE_CODY_SKILL_METADATA_TOKENS_ENV) {
+        if let Ok(limit) = value.trim().parse::<usize>() {
+            if limit > 0 {
+                return SkillMetadataBudget::Tokens(limit);
+            }
+        }
+    }
+
     context_window
         .and_then(|window| usize::try_from(window).ok())
         .filter(|window| *window > 0)
@@ -233,7 +242,9 @@ fn build_available_skills_from_lines(
     {
         Some(
             match budget {
-                SkillMetadataBudget::Tokens(_) => SKILL_DESCRIPTION_TRUNCATED_WARNING_WITH_PERCENT,
+                SkillMetadataBudget::Tokens(_) => {
+                    SKILL_DESCRIPTION_TRUNCATED_WARNING_WITH_TOKEN_BUDGET
+                }
                 SkillMetadataBudget::Characters(_) => SKILL_DESCRIPTION_TRUNCATED_WARNING,
             }
             .to_string(),
@@ -280,7 +291,7 @@ fn budget_warning_prefix(budget: SkillMetadataBudget, prefix: &str) -> String {
     match budget {
         SkillMetadataBudget::Tokens(_) => prefix.replacen(
             "Exceeded skills context budget.",
-            "Exceeded skills context budget of 2%.",
+            "Exceeded skills context budget.",
             1,
         ),
         SkillMetadataBudget::Characters(_) => prefix.to_string(),
@@ -1117,7 +1128,7 @@ mod tests {
 
         assert_eq!(
             rendered.warning_message,
-            Some(SKILL_DESCRIPTION_TRUNCATED_WARNING_WITH_PERCENT.to_string())
+            Some(SKILL_DESCRIPTION_TRUNCATED_WARNING_WITH_TOKEN_BUDGET.to_string())
         );
     }
 

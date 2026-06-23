@@ -10,6 +10,8 @@ use std::time::Instant;
 use crossterm::event::KeyCode;
 use ratatui::buffer::Buffer;
 use ratatui::layout::Rect;
+use ratatui::style::Color;
+use ratatui::style::Style;
 use ratatui::style::Stylize;
 use ratatui::text::Line;
 use ratatui::text::Span;
@@ -34,6 +36,32 @@ use crate::wrapping::word_wrap_lines;
 
 pub(crate) const STATUS_DETAILS_DEFAULT_MAX_LINES: usize = 3;
 const DETAILS_PREFIX: &str = "  └ ";
+const MYTE_ACTIVITY_FRAMES: [&str; 24] = [
+    "◆∙∙",
+    "●∙∙",
+    "◉∙∙",
+    "●•∙",
+    "•●∙",
+    "∙◉∙",
+    "∙●•",
+    "∙•●",
+    "∙∙◉",
+    "∙∙●",
+    "∙∙◆",
+    "∙•●",
+    "∙●•",
+    "∙◉∙",
+    "•●∙",
+    "●•∙",
+    "◉∙∙",
+    "●∙∙",
+    "◆∙∙",
+    "•∙∙",
+    "∙•∙",
+    "∙∙•",
+    "∙•∙",
+    "•∙∙",
+];
 
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub(crate) enum StatusDetailsCapitalization {
@@ -252,16 +280,28 @@ impl Renderable for StatusIndicatorWidget {
         let pretty_elapsed = fmt_elapsed_compact(elapsed_duration.as_secs());
         let motion_mode = MotionMode::from_animations_enabled(self.animations_enabled);
 
-        let mut spans = Vec::with_capacity(5);
-        if let Some(indicator) = activity_indicator(
-            Some(self.last_resume_at),
-            motion_mode,
-            ReducedMotionIndicator::Hidden,
-        ) {
+        let myte_brand = myte_branding_enabled();
+        let header = if myte_brand && self.header == "Working" {
+            "Myte working"
+        } else {
+            self.header.as_str()
+        };
+
+        let mut spans = Vec::with_capacity(6);
+        let indicator = if myte_brand {
+            myte_activity_indicator(Some(self.last_resume_at), motion_mode)
+        } else {
+            activity_indicator(
+                Some(self.last_resume_at),
+                motion_mode,
+                ReducedMotionIndicator::Hidden,
+            )
+        };
+        if let Some(indicator) = indicator {
             spans.push(indicator);
             spans.push(" ".into());
         }
-        spans.extend(shimmer_text(&self.header, motion_mode));
+        spans.extend(shimmer_text(header, motion_mode));
         if !spans.is_empty() {
             spans.push(" ".into());
         }
@@ -296,6 +336,37 @@ impl Renderable for StatusIndicatorWidget {
         }
 
         Paragraph::new(Text::from(lines)).render_ref(area, buf);
+    }
+}
+
+fn myte_branding_enabled() -> bool {
+    std::env::var("MYTE_CODY_BRAND")
+        .map(|value| value != "0")
+        .unwrap_or(false)
+}
+
+fn myte_activity_indicator(
+    start_time: Option<Instant>,
+    motion_mode: MotionMode,
+) -> Option<Span<'static>> {
+    match motion_mode {
+        MotionMode::Reduced => Some(Span::styled(
+            "◆",
+            Style::default().fg(Color::Rgb(45, 150, 255)),
+        )),
+        MotionMode::Animated => {
+            let elapsed = start_time.map(|st| st.elapsed()).unwrap_or_default();
+            let frame_index = ((elapsed.as_millis() / 55) as usize) % MYTE_ACTIVITY_FRAMES.len();
+            let color = match frame_index % 6 {
+                0 | 1 => Color::Rgb(45, 150, 255),
+                2 | 3 => Color::Rgb(93, 226, 255),
+                _ => Color::Rgb(185, 239, 255),
+            };
+            Some(Span::styled(
+                MYTE_ACTIVITY_FRAMES[frame_index],
+                Style::default().fg(color).bold(),
+            ))
+        }
     }
 }
 

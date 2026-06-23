@@ -325,8 +325,24 @@ impl App {
                 return Ok(AppRunControl::Exit(ExitReason::Fatal(message)));
             }
             AppEvent::CodexOp(op) => {
-                self.chat_widget.prepare_local_op_submission(&op);
-                self.submit_active_thread_op(app_server, op).await?;
+                if let Some(request) = crate::myte_controller::request_from_op(&op) {
+                    self.chat_widget.prepare_local_op_submission(&op);
+                    crate::myte_controller::spawn_controller(request, self.app_event_tx.clone());
+                } else {
+                    self.chat_widget.prepare_local_op_submission(&op);
+                    self.submit_active_thread_op(app_server, op).await?;
+                }
+            }
+            AppEvent::MyteControllerNotice {
+                message,
+                hint,
+                is_error,
+            } => {
+                if is_error {
+                    self.chat_widget.add_error_message(message);
+                } else {
+                    self.chat_widget.add_info_message(message, hint);
+                }
             }
             AppEvent::RestoreCancelledTurn(prompt) => {
                 self.apply_cancelled_turn_edit(prompt);

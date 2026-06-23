@@ -4,7 +4,7 @@ expression: terminal.backend()
 ---
 > You are in /workspace/project
 
-  Do you trust the contents of this directory? Working with untrusted
+  Do you trust this MyteCody workspace? Working with untrusted
   contents comes with higher risk of prompt injection. Trusting the
   directory allows project-local config, hooks, and exec policies to
   load.

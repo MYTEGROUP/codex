@@ -20,6 +20,10 @@ use crate::event_processor::CodexStatus;
 use crate::event_processor::EventProcessor;
 use crate::event_processor::handle_last_message;
 
+fn myte_cody_brand_enabled() -> bool {
+    true
+}
+
 pub(crate) struct EventProcessorWithHumanOutput {
     bold: Style,
     cyan: Style,
@@ -98,11 +102,12 @@ impl EventProcessorWithHumanOutput {
     fn render_item_completed(&mut self, item: ThreadItem) {
         match item {
             ThreadItem::AgentMessage { text, .. } => {
-                eprintln!(
-                    "{}\n{}",
-                    "codex".style(self.italic).style(self.magenta),
-                    text
-                );
+                let label = if myte_cody_brand_enabled() {
+                    "myte"
+                } else {
+                    "codex"
+                };
+                eprintln!("{}\n{}", label.style(self.italic).style(self.magenta), text);
                 self.final_message = Some(text);
                 self.final_message_rendered = true;
             }
@@ -215,8 +220,7 @@ impl EventProcessor for EventProcessorWithHumanOutput {
         prompt: &str,
         session_configured_event: &SessionConfiguredEvent,
     ) {
-        const VERSION: &str = env!("CARGO_PKG_VERSION");
-        eprintln!("OpenAI Codex v{VERSION}\n--------");
+        eprintln!("MYTE CODY - Your Tech Your Way\n--------");
         for (key, value) in config_summary_entries(config, session_configured_event) {
             eprintln!("{} {}", format!("{key}:").style(self.bold), value);
         }
@@ -407,9 +411,14 @@ impl EventProcessor for EventProcessorWithHumanOutput {
             std::io::stderr().is_terminal(),
         ) && let Some(message) = self.final_message.as_deref()
         {
+            let label = if myte_cody_brand_enabled() {
+                "myte"
+            } else {
+                "codex"
+            };
             eprintln!(
                 "{}\n{}",
-                "codex".style(self.italic).style(self.magenta),
+                label.style(self.italic).style(self.magenta),
                 message
             );
         }
@@ -421,6 +430,26 @@ fn config_summary_entries(
     session_configured_event: &SessionConfiguredEvent,
 ) -> Vec<(&'static str, String)> {
     let permission_profile = config.permissions.effective_permission_profile();
+    let permission_summary = summarize_permission_profile(
+        &permission_profile,
+        &config.cwd,
+        config.effective_workspace_roots().as_slice(),
+    );
+    if myte_cody_brand_enabled() {
+        return vec![
+            ("workspace", config.cwd.display().to_string()),
+            ("mode", "Myte AI coding gateway".to_string()),
+            (
+                "approval",
+                config.permissions.approval_policy.value().to_string(),
+            ),
+            ("access", permission_summary),
+            (
+                "session id",
+                session_configured_event.session_id.to_string(),
+            ),
+        ];
+    }
     let mut entries = vec![
         ("workdir", config.cwd.display().to_string()),
         ("model", session_configured_event.model.clone()),
@@ -432,14 +461,7 @@ fn config_summary_entries(
             "approval",
             config.permissions.approval_policy.value().to_string(),
         ),
-        (
-            "sandbox",
-            summarize_permission_profile(
-                &permission_profile,
-                &config.cwd,
-                config.effective_workspace_roots().as_slice(),
-            ),
-        ),
+        ("sandbox", permission_summary),
     ];
     if config.model_provider.wire_api == WireApi::Responses {
         entries.push((
