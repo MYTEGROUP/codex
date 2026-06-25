@@ -109,6 +109,12 @@ pub enum Feature {
     TerminalVisualizationInstructions,
     /// Stream structured progress while apply_patch input is being generated.
     ApplyPatchStreamingEvents,
+    /// Add bounded model-visible evidence after apply_patch mutates files.
+    ApplyPatchEvidenceContext,
+    /// Correct malformed shell_command attempts that should use native apply_patch.
+    ShellApplyPatchMisrouteGuard,
+    /// Add bounded model-visible objective and plan-ledger context after user input.
+    ObjectivePlanLedgerContext,
     /// Allow exec tools to request additional permissions while staying sandboxed.
     ExecPermissionApprovals,
     /// Expose the built-in request_permissions tool.
@@ -940,6 +946,24 @@ pub const FEATURES: &[FeatureSpec] = &[
     FeatureSpec {
         id: Feature::ApplyPatchStreamingEvents,
         key: "apply_patch_streaming_events",
+        stage: Stage::UnderDevelopment,
+        default_enabled: false,
+    },
+    FeatureSpec {
+        id: Feature::ApplyPatchEvidenceContext,
+        key: "apply_patch_evidence_context",
+        stage: Stage::UnderDevelopment,
+        default_enabled: false,
+    },
+    FeatureSpec {
+        id: Feature::ShellApplyPatchMisrouteGuard,
+        key: "shell_apply_patch_misroute_guard",
+        stage: Stage::UnderDevelopment,
+        default_enabled: false,
+    },
+    FeatureSpec {
+        id: Feature::ObjectivePlanLedgerContext,
+        key: "objective_plan_ledger_context",
         stage: Stage::UnderDevelopment,
         default_enabled: false,
     },

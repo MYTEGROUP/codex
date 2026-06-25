@@ -76,6 +76,48 @@ fn apply_patch_freeform_is_removed_and_disabled_by_default() {
 }
 
 #[test]
+fn apply_patch_evidence_context_is_under_development_and_disabled_by_default() {
+    assert_eq!(
+        Feature::ApplyPatchEvidenceContext.stage(),
+        Stage::UnderDevelopment
+    );
+    assert_eq!(Feature::ApplyPatchEvidenceContext.default_enabled(), false);
+    assert_eq!(
+        feature_for_key("apply_patch_evidence_context"),
+        Some(Feature::ApplyPatchEvidenceContext)
+    );
+}
+
+#[test]
+fn shell_apply_patch_misroute_guard_is_under_development_and_disabled_by_default() {
+    assert_eq!(
+        Feature::ShellApplyPatchMisrouteGuard.stage(),
+        Stage::UnderDevelopment
+    );
+    assert_eq!(
+        Feature::ShellApplyPatchMisrouteGuard.default_enabled(),
+        false
+    );
+    assert_eq!(
+        feature_for_key("shell_apply_patch_misroute_guard"),
+        Some(Feature::ShellApplyPatchMisrouteGuard)
+    );
+}
+
+#[test]
+fn objective_plan_ledger_context_is_under_development_and_disabled_by_default() {
+    assert_eq!(
+        Feature::ObjectivePlanLedgerContext.stage(),
+        Stage::UnderDevelopment
+    );
+    assert_eq!(Feature::ObjectivePlanLedgerContext.default_enabled(), false);
+    assert_eq!(
+        feature_for_key("objective_plan_ledger_context"),
+        Some(Feature::ObjectivePlanLedgerContext)
+    );
+}
+
+#[test]
 fn plugin_hooks_is_removed_and_disabled_by_default() {
     assert_eq!(Feature::PluginHooks.stage(), Stage::Removed);
     assert_eq!(Feature::PluginHooks.default_enabled(), false);

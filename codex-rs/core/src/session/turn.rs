@@ -17,6 +17,9 @@ use crate::compact_remote::run_inline_remote_auto_compact_task;
 use crate::compact_remote_v2::run_inline_remote_auto_compact_task as run_inline_remote_auto_compact_task_v2;
 use crate::connectors;
 use crate::context::ContextualUserFragment;
+use crate::context::ObjectivePlanContext;
+use crate::context::ObjectivePlanPacket;
+use crate::context::PlanLedgerContext;
 use crate::feedback_tags;
 use crate::hook_runtime::inspect_pending_input;
 use crate::hook_runtime::record_additional_contexts;
@@ -41,6 +44,9 @@ use crate::responses_retry::ResponsesStreamRequest;
 use crate::responses_retry::handle_retryable_response_stream_error;
 use crate::session::PreviousTurnSettings;
 use crate::session::TurnInput;
+use crate::session::objective_plan_prepass::run_objective_plan_prepass;
+use crate::session::objective_plan_prepass::user_texts_from_turn_input;
+use crate::session::objective_plan_prepass::visible_plan_text;
 use crate::session::session::Session;
 use crate::session::step_context::StepContext;
 use crate::session::turn_context::TurnContext;
@@ -180,6 +186,13 @@ pub(crate) async fn run_turn(
     if run_hooks_and_record_inputs(&sess, &turn_context, &input).await {
         return Ok(None);
     }
+    prepare_and_record_objective_plan(
+        &sess,
+        &turn_context,
+        &input,
+        cancellation_token.child_token(),
+    )
+    .await;
 
     sess.merge_connector_selection(explicitly_enabled_connectors.clone())
         .await;
@@ -225,6 +238,13 @@ pub(crate) async fn run_turn(
         if run_hooks_and_record_inputs(&sess, &turn_context, &pending_input).await {
             break;
         }
+        prepare_and_record_objective_plan(
+            &sess,
+            &turn_context,
+            &pending_input,
+            cancellation_token.child_token(),
+        )
+        .await;
 
         let window_id = sess.current_window_id().await;
         super::rollout_budget::maybe_record_reminder(
@@ -515,6 +535,88 @@ async fn run_hooks_and_record_inputs(
         }
     }
     blocked_input && !accepted_user_input
+}
+
+async fn prepare_and_record_objective_plan(
+    sess: &Arc<Session>,
+    turn_context: &Arc<TurnContext>,
+    input: &[TurnInput],
+    cancellation_token: CancellationToken,
+) {
+    if input.is_empty()
+        || !turn_context
+            .config
+            .features
+            .enabled(Feature::ObjectivePlanLedgerContext)
+    {
+        return;
+    }
+
+    let texts = user_texts_from_turn_input(input);
+    if texts.is_empty() {
+        return;
+    }
+
+    let Some(prepass) =
+        run_objective_plan_prepass(sess, turn_context, &texts, cancellation_token.clone()).await
+    else {
+        return;
+    };
+    if cancellation_token.is_cancelled() {
+        return;
+    }
+
+    let snapshot = {
+        let mut ledger = sess.objective_plan_ledger.lock().await;
+        ledger.update_from_packet(turn_context.sub_id.clone(), prepass.packet.clone())
+    };
+
+    emit_visible_objective_plan(sess, turn_context, &prepass.packet).await;
+
+    let mut items = Vec::new();
+    if let Some(context) = ObjectivePlanContext::from_packet(&prepass.packet) {
+        items.push(ContextualUserFragment::into(context));
+    }
+    if let Some(context) = PlanLedgerContext::from_snapshot(&snapshot) {
+        items.push(ContextualUserFragment::into(context));
+    }
+    if !items.is_empty() {
+        sess.record_conversation_items(turn_context, &items).await;
+    }
+    if prepass.used_model_prepass {
+        trace!("objective plan prepass injected model-produced plan context");
+    } else {
+        trace!("objective plan prepass injected fallback plan context");
+    }
+}
+
+async fn emit_visible_objective_plan(
+    sess: &Arc<Session>,
+    turn_context: &Arc<TurnContext>,
+    packet: &ObjectivePlanPacket,
+) {
+    let text = visible_plan_text(packet);
+    if text.trim().is_empty() {
+        return;
+    }
+    let item_id = format!("{}-objective-plan", turn_context.sub_id);
+    let start_item = TurnItem::Plan(PlanItem {
+        id: item_id.clone(),
+        text: String::new(),
+    });
+    sess.emit_turn_item_started(turn_context, &start_item).await;
+    sess.send_event(
+        turn_context,
+        EventMsg::PlanDelta(PlanDeltaEvent {
+            thread_id: sess.thread_id.to_string(),
+            turn_id: turn_context.sub_id.clone(),
+            item_id: item_id.clone(),
+            delta: text.clone(),
+        }),
+    )
+    .await;
+    sess.emit_turn_item_completed(turn_context, TurnItem::Plan(PlanItem { id: item_id, text }))
+        .await;
 }
 
 #[instrument(level = "trace", skip_all)]

@@ -81,6 +81,15 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
     };
     let fs = turn_environment.environment.get_filesystem();
 
+    if turn
+        .config
+        .features
+        .enabled(Feature::ShellApplyPatchMisrouteGuard)
+        && let Some(output) = shell_file_edit_misroute_correction(&hook_command)
+    {
+        return Ok(output);
+    }
+
     let explicit_env_overrides = turn
         .config
         .permissions
@@ -243,6 +252,67 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
         ],
         success: Some(true),
         post_tool_use_response,
+    })
+}
+
+fn shell_file_edit_misroute_correction(command: &str) -> Option<FunctionToolOutput> {
+    let trimmed = command.trim_start();
+    if starts_with_apply_patch_command(trimmed) {
+        if trimmed.contains("*** Begin Patch") || trimmed.contains("<<") {
+            return None;
+        }
+
+        return Some(FunctionToolOutput::from_text(
+            concat!(
+                "shell_command received an apply_patch command without an inline patch payload. ",
+                "Do not retry this as a shell command. Use the native apply_patch tool directly ",
+                "with a patch payload that starts with *** Begin Patch and ends with *** End Patch. ",
+                "If you only need to inspect or verify files, use a read-only shell command instead."
+            )
+            .to_string(),
+            Some(false),
+        ));
+    }
+
+    if !looks_like_direct_shell_text_edit(trimmed) {
+        return None;
+    }
+
+    Some(FunctionToolOutput::from_text(
+        concat!(
+            "shell_command received a direct text-file edit command. ",
+            "Do not edit source or documentation files with shell text writers such as ",
+            "Add-Content, Set-Content, Out-File, or redirection. Use the native apply_patch ",
+            "tool for file edits so Codex can track and verify the changed files. ",
+            "Use shell_command for inspection, builds, tests, and commands that are meant to run."
+        )
+        .to_string(),
+        Some(false),
+    ))
+}
+
+fn starts_with_apply_patch_command(command: &str) -> bool {
+    command == "apply_patch"
+        || command
+            .strip_prefix("apply_patch")
+            .is_some_and(|remaining| remaining.chars().next().is_some_and(char::is_whitespace))
+}
+
+fn looks_like_direct_shell_text_edit(command: &str) -> bool {
+    let lowered = command.to_ascii_lowercase();
+    let direct_commands = [
+        "add-content",
+        "set-content",
+        "out-file",
+        "new-item -itemtype file",
+        "new-item -type file",
+    ];
+
+    direct_commands.iter().any(|needle| {
+        lowered.starts_with(needle)
+            || lowered.contains(&format!(" {needle} "))
+            || lowered.contains(&format!("\"{needle} "))
+            || lowered.contains(&format!("'{needle} "))
     })
 }
 

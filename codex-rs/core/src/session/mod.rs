@@ -213,6 +213,7 @@ mod inject;
 mod input_queue;
 mod mcp;
 pub(crate) mod multi_agents;
+pub(crate) mod objective_plan_prepass;
 mod review;
 mod rollout_budget;
 mod rollout_reconstruction;

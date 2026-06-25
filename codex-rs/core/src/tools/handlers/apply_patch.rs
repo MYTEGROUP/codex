@@ -9,6 +9,8 @@ use std::time::Instant;
 use crate::apply_patch;
 use crate::apply_patch::InternalApplyPatchInvocation;
 use crate::apply_patch::convert_apply_patch_to_protocol;
+use crate::context::ContextualUserFragment;
+use crate::context::ToolEvidenceContext;
 use crate::function_tool::FunctionCallError;
 use crate::session::session::Session;
 use crate::session::turn_context::TurnContext;
@@ -35,6 +37,7 @@ use crate::tools::registry::ToolExecutor;
 use crate::tools::runtimes::apply_patch::ApplyPatchRequest;
 use crate::tools::runtimes::apply_patch::ApplyPatchRuntime;
 use crate::tools::sandboxing::ToolCtx;
+use codex_apply_patch::AppliedPatchDelta;
 use codex_apply_patch::ApplyPatchAction;
 use codex_apply_patch::ApplyPatchFileChange;
 use codex_apply_patch::Hunk;
@@ -465,7 +468,15 @@ impl ApplyPatchHandler {
                             &call_id,
                             Some(&tracker),
                         );
-                        let content = emitter.finish(event_ctx, out, delta.as_ref()).await?;
+                        let finish_result = emitter.finish(event_ctx, out, delta.as_ref()).await;
+                        record_apply_patch_evidence_context(
+                            session.as_ref(),
+                            turn.as_ref(),
+                            &call_id,
+                            delta.as_ref(),
+                        )
+                        .await;
+                        let content = finish_result?;
                         Ok(boxed_tool_output(ApplyPatchToolOutput::from_text(content)))
                     }
                 }
@@ -628,7 +639,15 @@ pub(crate) async fn intercept_apply_patch(
                         call_id,
                         tracker.as_ref().copied(),
                     );
-                    let content = emitter.finish(event_ctx, out, delta.as_ref()).await?;
+                    let finish_result = emitter.finish(event_ctx, out, delta.as_ref()).await;
+                    record_apply_patch_evidence_context(
+                        session.as_ref(),
+                        turn.as_ref(),
+                        call_id,
+                        delta.as_ref(),
+                    )
+                    .await;
+                    let content = finish_result?;
                     Ok(Some(FunctionToolOutput::from_text(content, Some(true))))
                 }
             }
@@ -644,6 +663,29 @@ pub(crate) async fn intercept_apply_patch(
         }
         codex_apply_patch::MaybeApplyPatchVerified::NotApplyPatch => Ok(None),
     }
+}
+
+async fn record_apply_patch_evidence_context(
+    session: &Session,
+    turn: &TurnContext,
+    call_id: &str,
+    delta: Option<&AppliedPatchDelta>,
+) {
+    if !turn
+        .config
+        .features
+        .enabled(Feature::ApplyPatchEvidenceContext)
+    {
+        return;
+    }
+    let Some(delta) = delta else {
+        return;
+    };
+    let Some(context) = ToolEvidenceContext::from_apply_patch_delta(call_id, delta) else {
+        return;
+    };
+    let item = ContextualUserFragment::into(context);
+    session.record_conversation_items(turn, &[item]).await;
 }
 
 fn require_environment_id(

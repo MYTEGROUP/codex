@@ -325,6 +325,42 @@ D delete.txt
 }
 
 #[tokio::test(flavor = "multi_thread", worker_threads = 2)]
+async fn apply_patch_evidence_context_records_model_visible_context() -> Result<()> {
+    skip_if_no_network!(Ok(()));
+
+    let harness = apply_patch_harness_with(|builder| {
+        builder.with_config(|config| {
+            config
+                .features
+                .enable(Feature::ApplyPatchEvidenceContext)
+                .expect("test config should allow feature update");
+        })
+    })
+    .await?;
+
+    let patch = "*** Begin Patch\n*** Add File: evidence.txt\n+hello\n*** End Patch";
+    let call_id = "apply-evidence-context";
+    mount_apply_patch(&harness, call_id, patch, "done").await;
+
+    harness.submit("please apply evidence patch").await?;
+
+    let bodies = harness.request_bodies().await;
+    let joined_bodies = bodies
+        .iter()
+        .map(serde_json::Value::to_string)
+        .collect::<Vec<_>>()
+        .join("\n");
+    assert!(joined_bodies.contains("<codex_tool_evidence>"));
+    assert!(joined_bodies.contains("apply_patch evidence"));
+    assert!(joined_bodies.contains("call_id: apply-evidence-context"));
+    assert!(joined_bodies.contains("path: evidence.txt"));
+    assert!(joined_bodies.contains("action: add"));
+    assert!(joined_bodies.contains("completion gate"));
+
+    Ok(())
+}
+
+#[tokio::test(flavor = "multi_thread", worker_threads = 2)]
 async fn apply_patch_cli_multiple_chunks() -> Result<()> {
     skip_if_no_network!(Ok(()));
 

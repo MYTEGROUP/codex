@@ -1,4 +1,5 @@
 use super::input_queue::InputQueue;
+use super::objective_plan_prepass::ObjectivePlanLedgerState;
 use super::*;
 use crate::agents_md::LoadedAgentsMd;
 use crate::config::ConstraintError;
@@ -42,6 +43,7 @@ pub(crate) struct Session {
     pub(crate) active_turn: Mutex<Option<ActiveTurn>>,
     pub(crate) input_queue: InputQueue,
     pub(crate) guardian_review_session: GuardianReviewSessionManager,
+    pub(super) objective_plan_ledger: Mutex<ObjectivePlanLedgerState>,
     pub(crate) services: SessionServices,
     pub(super) next_internal_sub_id: AtomicU64,
 }
@@ -1094,6 +1096,7 @@ impl Session {
                 active_turn: Mutex::new(None),
                 input_queue: InputQueue::new(),
                 guardian_review_session: GuardianReviewSessionManager::default(),
+                objective_plan_ledger: Mutex::new(ObjectivePlanLedgerState::default()),
                 services,
                 next_internal_sub_id: AtomicU64::new(0),
             });
