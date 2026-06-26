@@ -33,6 +33,8 @@ mod shell_command;
 pub use shell_command::ShellCommandHandler;
 pub(crate) use shell_command::ShellCommandHandlerOptions;
 
+const SHELL_TIMEOUT_EXIT_CODE: i32 = 124;
+
 fn shell_command_payload_command(payload: &ToolPayload) -> Option<String> {
     let ToolPayload::Function { arguments } = payload else {
         return None;
@@ -85,7 +87,7 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
         .config
         .features
         .enabled(Feature::ShellApplyPatchMisrouteGuard)
-        && let Some(output) = shell_file_edit_misroute_correction(&hook_command)
+        && let Some(output) = shell_file_edit_misroute_correction(&hook_command, shell_type)
     {
         return Ok(output);
     }
@@ -243,9 +245,22 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
             crate::tools::format_exec_output_str(output, turn.model_info.truncation_policy.into())
         })
         .map(JsonValue::String);
-    let content = emitter
+    let timeout_recovery_guidance = out.as_ref().ok().and_then(|output| {
+        shell_timeout_recovery_guidance(
+            output.timed_out,
+            output.exit_code,
+            turn.config
+                .features
+                .enabled(Feature::ShellTimeoutRecoveryEvidence),
+        )
+    });
+    let mut content = emitter
         .finish(event_ctx, out, /*applied_patch_delta*/ None)
         .await?;
+    if let Some(guidance) = timeout_recovery_guidance {
+        content.push_str("\n\n");
+        content.push_str(guidance);
+    }
     Ok(FunctionToolOutput {
         body: vec![
             codex_protocol::models::FunctionCallOutputContentItem::InputText { text: content },
@@ -255,7 +270,10 @@ async fn run_exec_like(args: RunExecLikeArgs) -> Result<FunctionToolOutput, Func
     })
 }
 
-fn shell_file_edit_misroute_correction(command: &str) -> Option<FunctionToolOutput> {
+fn shell_file_edit_misroute_correction(
+    command: &str,
+    shell_type: Option<ShellType>,
+) -> Option<FunctionToolOutput> {
     let trimmed = command.trim_start();
     if starts_with_apply_patch_command(trimmed) {
         if trimmed.contains("*** Begin Patch") || trimmed.contains("<<") {
@@ -268,6 +286,19 @@ fn shell_file_edit_misroute_correction(command: &str) -> Option<FunctionToolOutp
                 "Do not retry this as a shell command. Use the native apply_patch tool directly ",
                 "with a patch payload that starts with *** Begin Patch and ends with *** End Patch. ",
                 "If you only need to inspect or verify files, use a read-only shell command instead."
+            )
+            .to_string(),
+            Some(false),
+        ));
+    }
+
+    if looks_like_posix_grep_under_powershell(trimmed, shell_type) {
+        return Some(FunctionToolOutput::from_text(
+            concat!(
+                "shell_command is running under PowerShell, but received a POSIX-style grep command. ",
+                "Do not retry the same command. Use PowerShell-native inspection such as ",
+                "Select-String, Get-ChildItem, or Get-Content, or explicitly invoke a POSIX shell ",
+                "if that is intentional."
             )
             .to_string(),
             Some(false),
@@ -291,10 +322,44 @@ fn shell_file_edit_misroute_correction(command: &str) -> Option<FunctionToolOutp
     ))
 }
 
+fn looks_like_posix_grep_under_powershell(command: &str, shell_type: Option<ShellType>) -> bool {
+    if !matches!(shell_type, Some(ShellType::PowerShell)) {
+        return false;
+    }
+
+    let lowered = command.to_ascii_lowercase();
+    starts_with_shell_word(&lowered, "grep")
+        || lowered.contains("| grep")
+        || lowered.contains("|grep")
+}
+
+fn shell_timeout_recovery_guidance(
+    timed_out: bool,
+    exit_code: i32,
+    enabled: bool,
+) -> Option<&'static str> {
+    if !enabled || (!timed_out && exit_code != SHELL_TIMEOUT_EXIT_CODE) {
+        return None;
+    }
+
+    Some(concat!(
+        "Shell timeout recovery guidance: the command appears to be long-running or waiting. ",
+        "Do not keep re-running the same command as a normal verification step. ",
+        "For servers or watchers, use a bounded verification command such as a test-only environment ",
+        "flag that exits after startup, a short-lived health check, or a syntax/import check. ",
+        "If a command is expected to stay alive, report that honestly instead of treating the timeout ",
+        "as a compile or scaffold failure."
+    ))
+}
+
 fn starts_with_apply_patch_command(command: &str) -> bool {
-    command == "apply_patch"
+    starts_with_shell_word(command, "apply_patch")
+}
+
+fn starts_with_shell_word(command: &str, word: &str) -> bool {
+    command == word
         || command
-            .strip_prefix("apply_patch")
+            .strip_prefix(word)
             .is_some_and(|remaining| remaining.chars().next().is_some_and(char::is_whitespace))
 }
 

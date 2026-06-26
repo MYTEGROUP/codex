@@ -89,6 +89,22 @@ fn apply_patch_evidence_context_is_under_development_and_disabled_by_default() {
 }
 
 #[test]
+fn apply_patch_failure_recovery_evidence_is_under_development_and_disabled_by_default() {
+    assert_eq!(
+        Feature::ApplyPatchFailureRecoveryEvidence.stage(),
+        Stage::UnderDevelopment
+    );
+    assert_eq!(
+        Feature::ApplyPatchFailureRecoveryEvidence.default_enabled(),
+        false
+    );
+    assert_eq!(
+        feature_for_key("apply_patch_failure_recovery_evidence"),
+        Some(Feature::ApplyPatchFailureRecoveryEvidence)
+    );
+}
+
+#[test]
 fn shell_apply_patch_misroute_guard_is_under_development_and_disabled_by_default() {
     assert_eq!(
         Feature::ShellApplyPatchMisrouteGuard.stage(),
@@ -101,6 +117,22 @@ fn shell_apply_patch_misroute_guard_is_under_development_and_disabled_by_default
     assert_eq!(
         feature_for_key("shell_apply_patch_misroute_guard"),
         Some(Feature::ShellApplyPatchMisrouteGuard)
+    );
+}
+
+#[test]
+fn shell_timeout_recovery_evidence_is_under_development_and_disabled_by_default() {
+    assert_eq!(
+        Feature::ShellTimeoutRecoveryEvidence.stage(),
+        Stage::UnderDevelopment
+    );
+    assert_eq!(
+        Feature::ShellTimeoutRecoveryEvidence.default_enabled(),
+        false
+    );
+    assert_eq!(
+        feature_for_key("shell_timeout_recovery_evidence"),
+        Some(Feature::ShellTimeoutRecoveryEvidence)
     );
 }
 

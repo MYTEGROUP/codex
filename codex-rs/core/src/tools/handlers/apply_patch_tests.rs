@@ -209,6 +209,26 @@ fn reconcile_environment_id_requires_selection_when_enabled() {
     );
 }
 
+#[test]
+fn apply_patch_failure_message_omits_recovery_guidance_by_default() {
+    let message = apply_patch_verification_failed_message("missing context", false);
+
+    assert_eq!(
+        message,
+        "apply_patch verification failed: missing context".to_string()
+    );
+}
+
+#[test]
+fn apply_patch_failure_message_adds_recovery_guidance_when_enabled() {
+    let message = apply_patch_verification_failed_message("missing context", true);
+
+    assert!(message.contains("apply_patch verification failed: missing context"));
+    assert!(message.contains("do not repeat the same patch from memory"));
+    assert!(message.contains("Inspect the exact current file content"));
+    assert!(message.contains("smaller native apply_patch"));
+}
+
 #[tokio::test]
 async fn approval_keys_include_move_destination() {
     let tmp = TempDir::new().expect("tmp");

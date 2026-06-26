@@ -70,7 +70,7 @@ fn assert_safe(shell: &Shell, command: &str) {
 
 #[test]
 fn shell_apply_patch_misroute_correction_rejects_bare_apply_patch() {
-    let output = shell_file_edit_misroute_correction("apply_patch")
+    let output = shell_file_edit_misroute_correction("apply_patch", None)
         .expect("bare apply_patch should be corrected before shell execution");
 
     assert_eq!(output.success, Some(false));
@@ -83,16 +83,18 @@ fn shell_apply_patch_misroute_correction_rejects_bare_apply_patch() {
 
 #[test]
 fn shell_apply_patch_misroute_correction_ignores_normal_shell_commands() {
-    assert!(shell_file_edit_misroute_correction("Get-Content README.md").is_none());
-    assert!(shell_file_edit_misroute_correction("echo apply_patch").is_none());
-    assert!(shell_file_edit_misroute_correction("New-Item -ItemType Directory data").is_none());
+    assert!(shell_file_edit_misroute_correction("Get-Content README.md", None).is_none());
+    assert!(shell_file_edit_misroute_correction("echo apply_patch", None).is_none());
+    assert!(
+        shell_file_edit_misroute_correction("New-Item -ItemType Directory data", None).is_none()
+    );
 }
 
 #[test]
 fn shell_apply_patch_misroute_correction_preserves_inline_patch_commands() {
     let command = "apply_patch <<'PATCH'\n*** Begin Patch\n*** End Patch\nPATCH";
 
-    assert!(shell_file_edit_misroute_correction(command).is_none());
+    assert!(shell_file_edit_misroute_correction(command, None).is_none());
 }
 
 #[test]
@@ -103,7 +105,7 @@ fn shell_file_edit_misroute_correction_rejects_direct_text_file_edits() {
         "Get-Content README.md | Out-File README.copy.md",
         "New-Item -ItemType File -Path .\\.dotnet_blocker.txt -Value 'dotnet missing'",
     ] {
-        let output = shell_file_edit_misroute_correction(command)
+        let output = shell_file_edit_misroute_correction(command, None)
             .expect("direct text edit should be corrected before shell execution");
 
         assert_eq!(output.success, Some(false));
@@ -113,6 +115,48 @@ fn shell_file_edit_misroute_correction_rejects_direct_text_file_edits() {
                 .contains("Use the native apply_patch tool for file edits")
         );
     }
+}
+
+#[test]
+fn shell_file_edit_misroute_correction_rejects_grep_under_powershell() {
+    for command in ["grep alpha notes.txt", "Get-Content notes.txt | grep alpha"] {
+        let output = shell_file_edit_misroute_correction(command, Some(ShellType::PowerShell))
+            .expect("PowerShell grep should be corrected before shell execution");
+
+        assert_eq!(output.success, Some(false));
+        let text = output.into_text();
+        assert!(text.contains("PowerShell"));
+        assert!(text.contains("Select-String"));
+    }
+}
+
+#[test]
+fn shell_file_edit_misroute_correction_allows_grep_under_posix_shells() {
+    assert!(
+        shell_file_edit_misroute_correction("grep alpha notes.txt", Some(ShellType::Bash))
+            .is_none()
+    );
+    assert!(
+        shell_file_edit_misroute_correction("grep alpha notes.txt", Some(ShellType::Zsh)).is_none()
+    );
+}
+
+#[test]
+fn shell_timeout_recovery_guidance_is_feature_gated() {
+    assert!(shell_timeout_recovery_guidance(true, 124, false).is_none());
+
+    let guidance = shell_timeout_recovery_guidance(true, 124, true)
+        .expect("timeout should produce guidance when enabled");
+    assert!(guidance.contains("long-running or waiting"));
+    assert!(guidance.contains("Do not keep re-running"));
+}
+
+#[test]
+fn shell_timeout_recovery_guidance_accepts_timeout_exit_code() {
+    let guidance = shell_timeout_recovery_guidance(false, 124, true)
+        .expect("timeout exit code should produce guidance when enabled");
+
+    assert!(guidance.contains("bounded verification command"));
 }
 
 #[tokio::test]

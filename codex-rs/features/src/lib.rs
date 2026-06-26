@@ -111,8 +111,12 @@ pub enum Feature {
     ApplyPatchStreamingEvents,
     /// Add bounded model-visible evidence after apply_patch mutates files.
     ApplyPatchEvidenceContext,
+    /// Add compact recovery guidance after apply_patch verification failures.
+    ApplyPatchFailureRecoveryEvidence,
     /// Correct malformed shell_command attempts that should use native apply_patch.
     ShellApplyPatchMisrouteGuard,
+    /// Add compact recovery guidance after shell commands time out.
+    ShellTimeoutRecoveryEvidence,
     /// Add bounded model-visible objective and plan-ledger context after user input.
     ObjectivePlanLedgerContext,
     /// Allow exec tools to request additional permissions while staying sandboxed.
@@ -956,8 +960,20 @@ pub const FEATURES: &[FeatureSpec] = &[
         default_enabled: false,
     },
     FeatureSpec {
+        id: Feature::ApplyPatchFailureRecoveryEvidence,
+        key: "apply_patch_failure_recovery_evidence",
+        stage: Stage::UnderDevelopment,
+        default_enabled: false,
+    },
+    FeatureSpec {
         id: Feature::ShellApplyPatchMisrouteGuard,
         key: "shell_apply_patch_misroute_guard",
+        stage: Stage::UnderDevelopment,
+        default_enabled: false,
+    },
+    FeatureSpec {
+        id: Feature::ShellTimeoutRecoveryEvidence,
+        key: "shell_timeout_recovery_evidence",
         stage: Stage::UnderDevelopment,
         default_enabled: false,
     },

@@ -366,9 +366,9 @@ impl ApplyPatchHandler {
         let args = match codex_apply_patch::parse_patch(&patch_input) {
             Ok(args) => args,
             Err(parse_error) => {
-                return Err(FunctionCallError::RespondToModel(format!(
-                    "apply_patch verification failed: {parse_error}"
-                )));
+                return Err(FunctionCallError::RespondToModel(
+                    apply_patch_verification_failed_response(turn.as_ref(), parse_error),
+                ));
             }
         };
         let selected_environment_id =
@@ -482,9 +482,9 @@ impl ApplyPatchHandler {
                 }
             }
             codex_apply_patch::MaybeApplyPatchVerified::CorrectnessError(parse_error) => {
-                Err(FunctionCallError::RespondToModel(format!(
-                    "apply_patch verification failed: {parse_error}"
-                )))
+                Err(FunctionCallError::RespondToModel(
+                    apply_patch_verification_failed_response(turn.as_ref(), parse_error),
+                ))
             }
             codex_apply_patch::MaybeApplyPatchVerified::ShellParseError(error) => {
                 tracing::trace!("Failed to parse apply_patch input, {error:?}");
@@ -653,9 +653,9 @@ pub(crate) async fn intercept_apply_patch(
             }
         }
         codex_apply_patch::MaybeApplyPatchVerified::CorrectnessError(parse_error) => {
-            Err(FunctionCallError::RespondToModel(format!(
-                "apply_patch verification failed: {parse_error}"
-            )))
+            Err(FunctionCallError::RespondToModel(
+                apply_patch_verification_failed_response(turn.as_ref(), parse_error),
+            ))
         }
         codex_apply_patch::MaybeApplyPatchVerified::ShellParseError(error) => {
             tracing::trace!("Failed to parse apply_patch input, {error:?}");
@@ -663,6 +663,32 @@ pub(crate) async fn intercept_apply_patch(
         }
         codex_apply_patch::MaybeApplyPatchVerified::NotApplyPatch => Ok(None),
     }
+}
+
+fn apply_patch_verification_failed_response(
+    turn: &TurnContext,
+    error: impl std::fmt::Display,
+) -> String {
+    apply_patch_verification_failed_message(
+        error,
+        turn.config
+            .features
+            .enabled(Feature::ApplyPatchFailureRecoveryEvidence),
+    )
+}
+
+fn apply_patch_verification_failed_message(
+    error: impl std::fmt::Display,
+    include_recovery_guidance: bool,
+) -> String {
+    let message = format!("apply_patch verification failed: {error}");
+    if !include_recovery_guidance {
+        return message;
+    }
+
+    format!(
+        "{message}\n\nRecovery guidance: do not repeat the same patch from memory. Inspect the exact current file content around the target hunk, then issue a smaller native apply_patch using current lines. If a small generated config file is malformed, replacing the whole file with a clean valid version is acceptable."
+    )
 }
 
 async fn record_apply_patch_evidence_context(
