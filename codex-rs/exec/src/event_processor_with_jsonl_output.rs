@@ -159,6 +159,7 @@ impl EventProcessorWithJsonOutput {
             }
             ThreadItem::CommandExecution {
                 command,
+                cwd,
                 aggregated_output,
                 exit_code,
                 status,
@@ -167,6 +168,7 @@ impl EventProcessorWithJsonOutput {
                 id: make_id(),
                 details: ThreadItemDetails::CommandExecution(CommandExecutionItem {
                     command,
+                    cwd: Some(cwd.to_string()),
                     aggregated_output: aggregated_output.unwrap_or_default(),
                     exit_code,
                     status: match status {

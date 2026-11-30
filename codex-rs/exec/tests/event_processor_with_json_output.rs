@@ -195,6 +195,13 @@ fn command_execution_started_and_completed_translate_to_thread_events() {
                     id: "item_0".to_string(),
                     details: ThreadItemDetails::CommandExecution(CommandExecutionItem {
                         command: "ls".to_string(),
+                        cwd: Some(
+                            test_path_buf("/tmp/project")
+                                .abs()
+                                .as_path()
+                                .display()
+                                .to_string()
+                        ),
                         aggregated_output: String::new(),
                         exit_code: None,
                         status: CommandExecutionStatus::InProgress,
@@ -232,6 +239,13 @@ fn command_execution_started_and_completed_translate_to_thread_events() {
                     id: "item_0".to_string(),
                     details: ThreadItemDetails::CommandExecution(CommandExecutionItem {
                         command: "ls".to_string(),
+                        cwd: Some(
+                            test_path_buf("/tmp/project")
+                                .abs()
+                                .as_path()
+                                .display()
+                                .to_string()
+                        ),
                         aggregated_output: "a.txt\n".to_string(),
                         exit_code: Some(0),
                         status: CommandExecutionStatus::Completed,
@@ -1347,6 +1361,13 @@ fn turn_completion_reconciles_started_items_from_turn_items() {
                     id: "item_0".to_string(),
                     details: ThreadItemDetails::CommandExecution(CommandExecutionItem {
                         command: "ls".to_string(),
+                        cwd: Some(
+                            test_path_buf("/tmp/project")
+                                .abs()
+                                .as_path()
+                                .display()
+                                .to_string()
+                        ),
                         aggregated_output: String::new(),
                         exit_code: None,
                         status: CommandExecutionStatus::InProgress,
@@ -1393,6 +1414,13 @@ fn turn_completion_reconciles_started_items_from_turn_items() {
                         id: "item_0".to_string(),
                         details: ThreadItemDetails::CommandExecution(CommandExecutionItem {
                             command: "ls".to_string(),
+                            cwd: Some(
+                                test_path_buf("/tmp/project")
+                                    .abs()
+                                    .as_path()
+                                    .display()
+                                    .to_string()
+                            ),
                             aggregated_output: "a.txt\n".to_string(),
                             exit_code: Some(0),
                             status: CommandExecutionStatus::Completed,
